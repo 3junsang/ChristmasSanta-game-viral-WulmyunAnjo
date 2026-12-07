@@ -1,4 +1,4 @@
-# ChristmasSanta-game-viral
+# ChristmasSanta-game-viral-WulmyunAnjo
 
 크리스마스 바이럴용 웹게임 프로토타입. 가제 **「울면 안 줘!」 — 산타의 60초 배달**
 
