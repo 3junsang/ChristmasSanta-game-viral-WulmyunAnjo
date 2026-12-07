@@ -197,6 +197,10 @@ const CFG = {
   feverMult: 2,          // 피버 중 점수 배수
   feverSpeedBoost: 1.12, // 피버 중 속도 배수
   missBreaksCombo: true, // 아이를 그냥 지나치면 연속 기록이 끊기는지
+  music: true,           // 배경 음악(Jingle Bells) 켜기
+  musicBpm: 176,         // 배경 음악 빠르기
+  musicVolume: 0.7,      // 배경 음악 크기(0~1)
+  feverTempo: 1.18,      // 피버 중 음악 빠르기 배수
   ranks: [[0,'수습 산타'],[2000,'동네 산타'],[5000,'베테랑 산타'],[9000,'월드클래스 산타'],[14000,'전설의 산타']],
 };
 window.SANTA_CFG = CFG;
@@ -603,7 +607,7 @@ const pathY = s => CFG.flyHeight + 4.5 * Math.sin(s * 0.013 + 0.5) + 1.8 * Math.
 for (let i = 0; i < CFG.segCount; i++) { const s = makeSeg(); placeSeg(s, i - 1, false); segs.push(s); }
 
 /* ---------- 소리 ---------- */
-function initAudio() { if (actx) { if (actx.state === 'suspended') actx.resume(); return; } try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+function initAudio() { if (actx) { if (actx.state === 'suspended') actx.resume(); return; } try { actx = new (window.AudioContext || window.webkitAudioContext)(); setupMusic(); } catch (e) { actx = null; } }
 function tone(freq, dur, type, vol, slide, delay) {
   if (muted || !actx) return;
   try {
@@ -623,6 +627,63 @@ const sfx = {
   fever() { [659, 784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.22, 'square', 0.07, 0, i * 0.07)); },
   end() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'sine', 0.12, 0, i * 0.11)); },
 };
+
+/* ---------- 배경 음악: 「Jingle Bells」 (J. L. Pierpont, 1857 · 퍼블릭 도메인) ----------
+   녹음 파일 없이 멜로디를 직접 합성한다. 후렴 16마디 → 절 16마디를 반복. */
+const MUSIC = (() => {
+  const C = 60, D = 62, E = 64, F = 65, G = 67, A = 69, g = 55, a = 57, b = 59, R = 0; // MIDI 음, R = 쉼표
+  const head = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],[F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5]];
+  const chorus = head.concat([[E,1],[D,1],[D,1],[E,1],[D,2],[G,2]], head, [[G,1],[G,1],[F,1],[D,1],[C,4]]);
+  const verse = [[g,1],[E,1],[D,1],[C,1],[g,3],[g,.5],[g,.5],[g,1],[E,1],[D,1],[C,1],[a,4],[a,1],[F,1],[E,1],[D,1],[b,4],[G,1],[G,1],[F,1],[D,1],[E,4],
+    [g,1],[E,1],[D,1],[C,1],[g,4],[g,1],[E,1],[D,1],[C,1],[a,3],[a,1],[a,1],[F,1],[E,1],[D,1],[G,1],[G,1],[G,1],[G,1],[A,1],[G,1],[F,1],[D,1],[C,3],[R,1]];
+  const roots = [36,36,36,36,41,36,38,43, 36,36,36,36,41,36,43,36,  36,36,36,41,41,43,43,36, 36,36,36,41,41,36,43,36]; // 마디별 화음 근음
+  const buckets = Array.from({ length: roots.length * 8 }, () => []); // 8분음표 단위
+  let beat = 0;
+  for (const [m, d] of chorus.concat(verse)) { if (m) buckets[Math.round(beat * 2)].push({ k: 'lead', m, d }); beat += d; }
+  roots.forEach((r, bar) => {
+    const s0 = bar * 8;
+    buckets[s0].push({ k: 'bass', m: r, d: 1.6 }); buckets[s0 + 4].push({ k: 'bass', m: r + 7, d: 1.6 });
+    for (const off of [2, 6]) for (const iv of [24, 28, 31]) buckets[s0 + off].push({ k: 'stab', m: r + iv, d: 0.6 });
+    for (const off of [0, 2, 4, 6]) buckets[s0 + off].push({ k: 'bell' });
+  });
+  return { buckets, beats: beat };
+})();
+let musicGain = null, noiseBuf = null, mStep = 0, mTime = 0;
+function setupMusic() {
+  musicGain = actx.createGain(); musicGain.gain.value = CFG.musicVolume; musicGain.connect(actx.destination);
+  noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.1), actx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+const mFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+function mNote(freq, t, dur, type, vol) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.03);
+}
+function mBell(t) {
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000;
+  g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07);
+  s.connect(f); f.connect(g); g.connect(musicGain); s.start(t); s.stop(t + 0.08);
+}
+function tickMusic() {
+  if (!actx || !musicGain || !CFG.music || muted || actx.state !== 'running') return;
+  try {
+    const now = actx.currentTime, spb = 60 / (CFG.musicBpm * (feverLeft > 0 ? CFG.feverTempo : 1));
+    musicGain.gain.value = CFG.musicVolume * (state === 'play' ? 1 : 0.45);
+    if (mTime < now) mTime = now + 0.06;
+    while (mTime < now + 0.22) {
+      for (const ev of MUSIC.buckets[mStep]) {
+        if (ev.k === 'bell') mBell(mTime);
+        else if (ev.k === 'lead') { mNote(mFreq(ev.m), mTime, ev.d * spb * 0.92, 'triangle', 0.11); mNote(mFreq(ev.m + 12), mTime, ev.d * spb * 0.6, 'sine', 0.035); }
+        else if (ev.k === 'bass') mNote(mFreq(ev.m), mTime, ev.d * spb, 'triangle', 0.1);
+        else mNote(mFreq(ev.m), mTime, ev.d * spb, 'sine', 0.02);
+      }
+      mStep = (mStep + 1) % MUSIC.buckets.length; mTime += spb / 2;
+    }
+  } catch (e) {}
+}
 
 /* ---------- 화면 텍스트 ---------- */
 const fx = $('fx'), v3 = new THREE.Vector3();
@@ -751,7 +812,7 @@ function resolveShot(shot) {
 function startGame() {
   initAudio();
   score = 0; combo = 0; maxCombo = 0; delivered = 0; mistakes = 0; missed = 0; elapsed = 0; timeLeft = CFG.duration; hearts = CFG.hearts; shake = 0;
-  feverCount = 0; endFever();
+  feverCount = 0; endFever(); mStep = 0; mTime = 0;
   for (const g of shots) { g.active = false; g.m.visible = false; }
   const cur = Math.floor(dist / CFG.segLen);
   for (const seg of segs) {
@@ -808,7 +869,7 @@ function shareLink() {
 $('btnStart').addEventListener('click', startGame);
 $('btnRetry').addEventListener('click', startGame);
 $('btnShare').addEventListener('click', shareLink);
-$('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; });
+$('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; if (!muted) initAudio(); });
 window.addEventListener('keydown', e => {
   if (e.target && e.target.id === 'nick') return;
   if ((e.code === 'Space' || e.code === 'Enter') && state !== 'play' && (state === 'menu' || !$('over').classList.contains('hidden'))) { e.preventDefault(); startGame(); }
@@ -959,13 +1020,14 @@ function frame(now) {
   snow.material.color.copy(cWhite).lerp(cGold, feverMix);
   stringMat.size = 1.05 + 0.2 * Math.sin(time * 5) + feverMix * 0.7;
 
+  tickMusic();
   renderer.render(scene, camera);
   if (state === 'play') updateHud();
 }
 requestAnimationFrame(frame);
 
 // 테스트·튜닝용 훅
-window.__santa = { get state() { return state; }, get score() { return score; }, get hearts() { return hearts; }, get combo() { return combo; }, get feverLeft() { return feverLeft; }, get feverCount() { return feverCount; }, get armed() { return armed; }, segs, camera, start: startGame };
+window.__santa = { get state() { return state; }, get score() { return score; }, get hearts() { return hearts; }, get combo() { return combo; }, get feverLeft() { return feverLeft; }, get feverCount() { return feverCount; }, get armed() { return armed; }, get music() { return { step: mStep, beats: MUSIC.beats, steps: MUSIC.buckets.length, ctx: actx && actx.state }; }, segs, camera, start: startGame };
 })();
 </script>
 </body>
