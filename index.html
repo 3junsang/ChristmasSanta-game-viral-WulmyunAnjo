@@ -27,8 +27,8 @@
   #timer { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; text-shadow:0 2px 8px rgba(0,0,0,.5); }
   #timer.low { color:#ff7b7b; }
   #target { margin-top:4px; font-size:12px; font-weight:700; color:rgba(255,255,255,.8); }
-  #mute { position:fixed; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); width:40px; height:40px; border-radius:50%;
-    border:0; background:rgba(10,14,40,.55); color:#fff; font-size:17px; cursor:pointer; z-index:6; }
+  #mute { position:fixed; right:12px; top:calc(env(safe-area-inset-top,0px) + 84px); width:36px; height:36px; border-radius:50%;
+    border:0; background:rgba(10,14,40,.55); color:#fff; font-size:15px; cursor:pointer; z-index:6; }
 
   /* 이펙트 */
   #fx { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
@@ -55,10 +55,12 @@
   @keyframes feverPulse { from{opacity:.5;} to{opacity:1;} }
   .float.fever { color:#fff; font-size:38px; text-shadow:0 0 18px #ff4fa3, 0 3px 0 #b3125f; }
   .float.boom { color:#ffb347; }
-  #weapons { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); transform:translateX(-50%); z-index:4;
-    display:flex; gap:10px; padding:6px; border-radius:99px; background:rgba(10,14,40,.6); }
-  #weapons button { width:64px; height:64px; border-radius:50%; border:3px solid transparent; background:rgba(255,255,255,.1); font-size:30px; cursor:pointer; opacity:.6; padding:0; }
-  #weapons button.sel { border-color:var(--gold); background:rgba(255,209,102,.25); opacity:1; transform:scale(1.06); }
+  #weapons { position:fixed; left:calc(env(safe-area-inset-left,0px) + 14px); bottom:calc(env(safe-area-inset-bottom,0px) + 18px); z-index:4;
+    display:flex; flex-direction:column; align-items:center; gap:12px; touch-action:none; }
+  #weapons .cap { padding:4px 9px; border-radius:99px; background:rgba(10,14,40,.6); font-size:11px; font-weight:700; color:rgba(255,255,255,.85); pointer-events:none; }
+  #weapons button { width:78px; height:78px; border-radius:50%; border:3px solid rgba(255,255,255,.35); background:rgba(10,14,40,.55); font-size:36px; padding:0;
+    touch-action:none; transition:transform .08s, background .08s, box-shadow .08s; }
+  #weapons button.sel { border-color:var(--gold); background:rgba(255,209,102,.42); transform:scale(1.14); box-shadow:0 0 0 6px rgba(255,209,102,.25), 0 0 26px rgba(255,209,102,.7); }
 
   /* 화면 */
   .screen { position:fixed; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:20px;
@@ -117,7 +119,7 @@
   </div>
 </div>
 <button id="mute" aria-label="소리 켜기/끄기">🔊</button>
-<div id="weapons" class="hidden"><button id="wGift" class="sel" aria-label="선물">🎁</button><button id="wBomb" aria-label="폭탄">💣</button></div>
+<div id="weapons" class="hidden"><span class="cap">꾹 누른 채로</span><button id="wGift" aria-label="선물 (누르고 있기)">🎁</button><button id="wBomb" aria-label="폭탄 (누르고 있기)">💣</button></div>
 
 <div id="start" class="screen">
   <div class="panel">
@@ -126,10 +128,11 @@
     <p class="lead">루돌프와 빌딩 숲을 가르며, 웃는 아이에겐 선물을 우는 아기에겐 폭탄을!</p>
     <div id="challenge" class="challenge hidden"></div>
     <div class="rules">
-      <div class="rule yes"><img id="imgSmile" alt="웃는 아이"><b>웃는 아이</b><span id="hintSmile">🎁 선물 · 좌클릭</span></div>
-      <div class="rule no"><img id="imgCry" alt="우는 아기"><b>우는 아기</b><span id="hintCry">💣 폭탄 · 우클릭</span></div>
+      <div class="rule yes"><img id="imgSmile" alt="웃는 아이"><b>웃는 아이</b><span id="hintSmile">🎁 누른 채로 탭</span></div>
+      <div class="rule no"><img id="imgCry" alt="우는 아기"><b>우는 아기</b><span id="hintCry">💣 누른 채로 탭</span></div>
     </div>
-    <p class="tip">반대로 던지면 ♥ 하나 잃어요 · 7번 연속 명중하면 FEVER TIME (점수 ×2)</p>
+    <p class="tip">왼손으로 🎁·💣를 꾹 누른 채, 오른손으로 아이를 탭!<br>반대로 던지면 ♥ -1 · 7연속 명중하면 FEVER TIME ×2</p>
+    <p id="kbHint" class="tip hidden" style="margin-top:-8px">키보드로 해 보려면: A(선물)·S(폭탄)를 누른 채 클릭</p>
     <button id="btnStart" class="btn">배달 시작</button>
     <div id="bestStart" class="best"></div>
   </div>
@@ -542,8 +545,8 @@ function makeBomb() {
 const sleigh = new THREE.Group(); rig.add(sleigh);
 part(sleigh, cube, mRed, 0, -0.6, 0, 8, 1.2, 0.5);
 part(sleigh, cube, mGold, 0, 0.03, -0.27, 8, 0.12, 0.1);
-{ const a = makeGift(0x1f9d55); a.position.set(-0.98, 0.26, -0.05); a.scale.setScalar(0.4); a.rotation.y = 0.4; sleigh.add(a);
-  const b = makeBomb(); b.position.set(0.98, 0.36, -0.05); b.scale.setScalar(0.42); sleigh.add(b); }
+const sleighGift = makeGift(0x1f9d55); sleighGift.position.set(-0.98, 0.26, -0.05); sleighGift.scale.setScalar(0.4); sleighGift.rotation.y = 0.4; sleigh.add(sleighGift);
+const sleighBomb = makeBomb(); sleighBomb.position.set(0.98, 0.36, -0.05); sleighBomb.scale.setScalar(0.42); sleigh.add(sleighBomb);
 const reinMat = L(0x3a2412);
 const reins = [-1, 1].map(s => { const m = new THREE.Mesh(cyl, reinMat); rig.add(m); return { m, s }; });
 const UP = new THREE.Vector3(0, 1, 0), tA = new THREE.Vector3(), tB = new THREE.Vector3(), tC = new THREE.Vector3();
@@ -581,8 +584,9 @@ snow.frustumCulled = false; scene.add(snow);
 /* ---------- 상태 ---------- */
 let state = 'menu', dist = 0, speed = CFG.menuSpeed, time = 0, elapsed = 0, timeLeft = CFG.duration;
 let hearts = CFG.hearts, score = 0, combo = 0, maxCombo = 0, delivered = 0, mistakes = 0, missed = 0, shake = 0, lastThrow = -1;
-let feverCount = 0, feverLeft = 0, feverMix = 0, touchKind = 'gift';
-const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+let feverCount = 0, feverLeft = 0, feverMix = 0, armed = null, holdId = null, lastHint = -9;
+const keyHeld = {};
+const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 const fogBase = new THREE.Color(0x1b1747), fogFever = new THREE.Color(0x6a1f66), cWhite = new THREE.Color(0xffffff), cGold = new THREE.Color(0xffd166);
 let W = 1, H = 1, tanV = 1, best = 0, muted = false, actx = null;
 try { best = parseInt(localStorage.getItem('santa_best') || '0', 10) || 0; } catch (e) {}
@@ -635,20 +639,43 @@ function floatScreen(x, y, text, cls) {
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
-/* ---------- 던지기: 좌클릭 = 선물, 우클릭 = 폭탄 (터치는 아래 버튼으로 전환) ---------- */
-function setTouchKind(kind) { touchKind = kind; $('wGift').classList.toggle('sel', kind === 'gift'); $('wBomb').classList.toggle('sel', kind === 'bomb'); }
-$('wGift').addEventListener('pointerdown', e => { e.preventDefault(); setTouchKind('gift'); });
-$('wBomb').addEventListener('pointerdown', e => { e.preventDefault(); setTouchKind('bomb'); });
+/* ---------- 던지기: 왼손으로 🎁/💣 버튼을 누른 채, 오른손으로 아이를 탭 ---------- */
+// (키보드 테스트용: A = 선물, S = 폭탄을 누른 채 클릭)
+function setArmed(kind) { armed = kind; $('wGift').classList.toggle('sel', kind === 'gift'); $('wBomb').classList.toggle('sel', kind === 'bomb'); }
+function keyKind() { let k = null, t = -1; for (const n in keyHeld) if (keyHeld[n] > t) { t = keyHeld[n]; k = n; } return k; }
+function kindAt(x, y) {
+  for (const [id, k] of [['wGift', 'gift'], ['wBomb', 'bomb']]) {
+    const r = $(id).getBoundingClientRect();
+    if (x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 6 && y <= r.bottom + 6) return k;
+  }
+  return null;
+}
+const wBox = $('weapons');
+wBox.addEventListener('pointerdown', e => {
+  const k = kindAt(e.clientX, e.clientY); if (!k) return;
+  e.preventDefault(); holdId = e.pointerId;
+  try { wBox.setPointerCapture(e.pointerId); } catch (err) {}
+  setArmed(k);
+});
+// 누른 채로 엄지를 옆 버튼으로 밀면 아이템이 바뀐다
+wBox.addEventListener('pointermove', e => { if (e.pointerId !== holdId) return; const k = kindAt(e.clientX, e.clientY); if (k && k !== armed) setArmed(k); });
+function releaseHold(e) { if (e.pointerId !== holdId) return; holdId = null; setArmed(keyKind()); }
+wBox.addEventListener('pointerup', releaseHold); wBox.addEventListener('pointercancel', releaseHold); wBox.addEventListener('lostpointercapture', releaseHold);
+const KEY_KIND = { KeyA: 'gift', KeyS: 'bomb' };
+window.addEventListener('keydown', e => { const k = KEY_KIND[e.code]; if (!k || e.repeat || (e.target && e.target.id === 'nick')) return; keyHeld[k] = performance.now(); if (holdId === null) setArmed(keyKind()); });
+window.addEventListener('keyup', e => { const k = KEY_KIND[e.code]; if (!k) return; delete keyHeld[k]; if (holdId === null) setArmed(keyKind()); });
+window.addEventListener('blur', () => { for (const n in keyHeld) delete keyHeld[n]; holdId = null; setArmed(null); });
+document.addEventListener('contextmenu', e => { if (!e.target || e.target.id !== 'nick') e.preventDefault(); });
 
 function onPointer(e) {
   if (state !== 'play') return;
   e.preventDefault();
-  let kind;
-  if (e.pointerType === 'mouse') {
-    if (e.button === 2 || (e.button === 0 && e.ctrlKey)) kind = 'bomb';
-    else if (e.button === 0) kind = 'gift';
-    else return;
-  } else { $('weapons').classList.remove('hidden'); kind = touchKind; }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const kind = armed;
+  if (!kind) {
+    if (time - lastHint > 1.2) { lastHint = time; floatScreen(clamp(e.clientX, 120, W - 120), clamp(e.clientY, 120, H - 120), '🎁·💣를 누른 채로 탭!', 'miss'); }
+    return;
+  }
   if (time - lastThrow < CFG.throwCooldown) return;
   const shot = shots.find(g => !g.active && g.kind === kind); if (!shot) return;
   lastThrow = time;
@@ -734,13 +761,13 @@ function startGame() {
   }
   state = 'play';
   $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden');
-  $('weapons').classList.toggle('hidden', !isTouch);
+  $('weapons').classList.remove('hidden'); holdId = null; setArmed(keyKind());
   $('target').textContent = challenge ? '🎯 ' + challenge.name + ' ' + fmt(challenge.score) : (best ? '최고 ' + fmt(best) : '');
   hudCache = {};
 }
 function endGame(reason) {
   if (state !== 'play') return;
-  state = 'over'; endFever(); $('weapons').classList.add('hidden');
+  state = 'over'; endFever(); $('weapons').classList.add('hidden'); holdId = null; setArmed(null);
   const isNew = score > best;
   if (isNew) { best = score; try { localStorage.setItem('santa_best', String(best)); } catch (e) {} }
   let rank = CFG.ranks[0][1];
@@ -788,7 +815,7 @@ window.addEventListener('keydown', e => {
 });
 if (challenge) { const c = $('challenge'); c.classList.remove('hidden'); c.textContent = `🎯 ${challenge.name}님이 ${fmt(challenge.score)}점으로 도전장을 보냈어요!`; $('btnStart').textContent = '도전 받기'; }
 $('bestStart').textContent = best ? '내 최고 기록 ' + fmt(best) + '점' : '';
-if (isTouch) { $('hintSmile').textContent = '🎁 고르고 탭'; $('hintCry').textContent = '💣 고르고 탭'; }
+if (!isTouch) $('kbHint').classList.remove('hidden');
 
 /* ---------- HUD ---------- */
 let hudCache = {};
@@ -907,6 +934,8 @@ function frame(now) {
   for (const l of legs) l.g.rotation.x = Math.sin(gallop + l.ph) * 0.75;
   noseGlow.material.opacity = 0.75 + 0.25 * Math.sin(time * 6);
   sleigh.rotation.z = dx * 0.8;
+  sleighGift.scale.setScalar(0.4 * (armed === 'gift' ? 1.35 + 0.06 * Math.sin(time * 18) : 1));
+  sleighBomb.scale.setScalar(0.42 * (armed === 'bomb' ? 1.35 + 0.06 * Math.sin(time * 18) : 1));
   for (const r of reins) {
     tB.set(r.s * 0.75, sleighY + 0.08, -2.4);
     tC.set(r.s * 0.32, 0.8, -0.5).multiplyScalar(0.92).applyEuler(rud.rotation).add(rud.position);
@@ -936,7 +965,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트·튜닝용 훅
-window.__santa = { get state() { return state; }, get score() { return score; }, get hearts() { return hearts; }, get combo() { return combo; }, get feverLeft() { return feverLeft; }, get feverCount() { return feverCount; }, segs, camera, start: startGame };
+window.__santa = { get state() { return state; }, get score() { return score; }, get hearts() { return hearts; }, get combo() { return combo; }, get feverLeft() { return feverLeft; }, get feverCount() { return feverCount; }, get armed() { return armed; }, segs, camera, start: startGame };
 })();
 </script>
 </body>
